@@ -1,5 +1,7 @@
 ﻿@page "/LoginOIDCSuccess"
 @inject IJSRuntime JS
+@inject HttpClient Http
+
 
 <PageTitle>OIDC Callback</PageTitle>
 
@@ -20,11 +22,15 @@ else
   <p><strong>No ID token found.</strong></p>
 }
 
+<p><strong>@_idTokenValidationMsg</strong></p>
+
+
 @code {
   private bool _loading = true;
   private string? _idToken;
 
   private string? _oidcLoginMsg = "OIDC login - ID token received";
+  private string? _idTokenValidationMsg= "ID token not yet validated";
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
@@ -33,6 +39,42 @@ else
       _idToken = await JS.InvokeAsync<string?>("getOIDCIdToken");
       _loading = false;
 
+    if (!string.IsNullOrWhiteSpace(_idToken))
+    {
+      await CallValidateIdTokenAsync(_idToken);
+    }
+
       StateHasChanged();
+  }
+
+  private async Task CallValidateIdTokenAsync(string idToken)
+  {
+    try
+    {
+      var request = new HttpRequestMessage(HttpMethod.Post, "/api/Login/ValidateIDToken")
+      {
+        Content = JsonContent.Create(new { idToken })
+      };
+      request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include); 
+
+      var response = await Http.SendAsync(request);
+      if (!response.IsSuccessStatusCode)
+      {
+        _idTokenValidationMsg = $"ValidateIDToken API call failed: {(int)response.StatusCode}";
+        return;
+      }
+      var payload = await response.Content.ReadFromJsonAsync<ValidateTokenResponse>();
+      _idTokenValidationMsg = $"IDToken is valid? {payload?.success}, Length = {payload?.tokenLength}";
+    }
+    catch (Exception ex)
+    {
+      _idTokenValidationMsg = $"ValidateIDToken Exception : {ex.Message}";
+    }
+  }
+
+  public class ValidateTokenResponse
+  {
+    public bool success { get; set; }
+    public int tokenLength { get; set; }
   }
 }

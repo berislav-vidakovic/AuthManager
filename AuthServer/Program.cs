@@ -1,3 +1,8 @@
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -14,9 +19,11 @@ builder.Services.AddCors(options =>
     policy
         .WithOrigins("https://localhost:7091")
         .AllowAnyHeader()
-        .AllowAnyMethod();
+        .AllowAnyMethod()
+        .AllowCredentials();
   });
 });
+
 
 var app = builder.Build();
 
@@ -51,9 +58,76 @@ app.MapGet("/weatherforecast", () =>
 })
 .WithName("GetWeatherForecast");
 
+
+
+app.MapPost("/api/Login/ValidateIDToken", async (HttpContext http, ValidateIdTokenRequest request) =>
+{
+  string tenantId = "14da2567-8ec5-4353-8a75-c80c9f70421d";
+  string clientId = "c061e9de-34af-409d-8ff1-1a6ef8e9071a";
+  string entraAuthority = $"https://login.microsoftonline.com/{tenantId}/v2.0";
+
+  string idToken = request.IdToken;
+  if (string.IsNullOrWhiteSpace(idToken))
+  {
+    return Results.BadRequest(new { success = false, message = "idToken is required" });
+  }
+
+  var discovery = $"{entraAuthority}/.well-known/openid-configuration";
+  var configManager = new ConfigurationManager<OpenIdConnectConfiguration>(
+      discovery,
+      new OpenIdConnectConfigurationRetriever());
+  var oidcConfig = await configManager.GetConfigurationAsync(CancellationToken.None);
+  var signingKeys = oidcConfig.SigningKeys;
+
+  var validationParameters = new TokenValidationParameters
+  {
+    ValidateIssuer = true,
+    ValidIssuer = entraAuthority,
+
+    ValidateAudience = true,
+    ValidAudience = clientId,
+
+    ValidateLifetime = true,
+    ClockSkew = TimeSpan.FromMinutes(2),
+
+    ValidateIssuerSigningKey = true,
+    IssuerSigningKeys = signingKeys
+  };
+
+  try
+  {
+    var handler = new JwtSecurityTokenHandler();
+    handler.ValidateToken(request.IdToken, validationParameters, out var validatedToken);
+    http.Response.Cookies.Append(
+      "X-Access-Token",
+      request.IdToken,
+      new CookieOptions
+      {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.None,
+        Expires = DateTimeOffset.UtcNow.AddMinutes(30)
+      });
+
+    return Results.Ok(new { success = true, tokenLength = request.IdToken.Length });
+  }
+  catch (SecurityTokenException ex)
+  {
+    return Results.Unauthorized();
+  }
+  catch (Exception ex)
+  {
+    return Results.Problem("Token validation error");
+  }
+});
+
+
 app.Run();
 
 internal record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 {
   public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
 }
+
+public record ValidateIdTokenRequest(string IdToken);
+
