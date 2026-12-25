@@ -52,3 +52,5 @@ publish/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+AuthClient/node_modules/
