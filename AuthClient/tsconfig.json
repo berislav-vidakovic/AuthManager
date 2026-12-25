@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "module": "preserve",
+    "outDir": "./wwwroot/script/js",
+    "rootDir": "./wwwroot/script/ts",
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "wwwroot/script/ts/**/*.ts"
+  ]
+}

@@ -1,7 +1,37 @@
 ﻿@page "/"
+@using Microsoft.AspNetCore.Components.WebAssembly.Authentication
+@inject NavigationManager Navigation
 
 <PageTitle>Home</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>AuthManager</h1>
 
-Welcome to your new app.
+OIDC Authentication Utility
+
+<br />
+
+<button class="btn btn-primary mt-3" type="button" @onclick="StartLogin">
+  <span class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></span>OIDC Login
+</button>
+
+<div class="mt-2">@StatusMessage</div>
+
+@code {
+
+  private string StatusMessage { get; set; } = "Ready to sign in";
+
+  private void StartLogin()
+  {
+    StatusMessage = "Redirecting to Microsoft sign-in...";
+    var request = new InteractiveRequestOptions
+    {
+      Interaction = InteractionType.SignIn,
+      ReturnUrl = "/LoginOIDCSuccess"
+    };
+
+    request.TryAddAdditionalParameter("prompt", "select_account");
+    Navigation.NavigateToLogin("authentication/login", request);
+  }
+
+  
+}

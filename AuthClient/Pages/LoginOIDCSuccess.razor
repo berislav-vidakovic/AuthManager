@@ -1,0 +1,38 @@
+﻿@page "/LoginOIDCSuccess"
+@inject IJSRuntime JS
+
+<PageTitle>OIDC Callback</PageTitle>
+
+<h3>OIDC callback received</h3>
+<p>Login redirect returned successfully. Processing token flow...</p>
+
+@if (_loading)
+{
+  <p>Reading token from browser storage...</p>
+}
+else if (!string.IsNullOrWhiteSpace(_idToken))
+{
+  <p><strong>ID token received:</strong> @_idToken[..Math.Min(40, _idToken.Length)]...</p>
+  <p>@_oidcLoginMsg</p>
+}
+else
+{
+  <p><strong>No ID token found.</strong></p>
+}
+
+@code {
+  private bool _loading = true;
+  private string? _idToken;
+
+  private string? _oidcLoginMsg = "OIDC login - ID token received";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+      if (!firstRender) return;
+
+      _idToken = await JS.InvokeAsync<string?>("getOIDCIdToken");
+      _loading = false;
+
+      StateHasChanged();
+  }
+}
