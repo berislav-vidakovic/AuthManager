@@ -1,4 +1,5 @@
 "use strict";
+const REF_TOKEN_KEY = "X-Refresh-Token";
 function isJsonConvertible(value) {
     if (!value)
         return false;
@@ -9,6 +10,13 @@ function isJsonConvertible(value) {
     catch (_a) {
         return false;
     }
+}
+function getRefreshToken() {
+    return sessionStorage.getItem(REF_TOKEN_KEY);
+}
+function setRefreshToken() {
+    const refToken = getOIDCToken("RefreshToken");
+    sessionStorage.setItem(REF_TOKEN_KEY, refToken);
 }
 function getOIDCToken(tokenType) {
     const field = tokenType === "IDtoken" ? "id_token" : "refresh_token";

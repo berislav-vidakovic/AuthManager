@@ -58,7 +58,7 @@ else
   private async Task RotateTokens()
   {
     // Extract refresh token from  session storage
-    string? refreshToken = await JS.InvokeAsync<string?>("getOIDCToken", "RefreshToken");
+    string? refreshToken = await JS.InvokeAsync<string?>("getRefreshToken");
     bool isFound = !string.IsNullOrEmpty(refreshToken);
     string startRefToken = isFound ? refreshToken!.Substring(0, 15) : "<empty>";
     Console.WriteLine($"Refresh token: {startRefToken}");
@@ -127,6 +127,8 @@ else
       }
       var payload = await response.Content.ReadFromJsonAsync<ValidateTokenResponse>();
       _idTokenValidationMsg = $"IDToken is valid? {payload?.success}, Length = {payload?.tokenLength}";
+      string? refreshToken = await JS.InvokeAsync<string?>("setRefreshToken");
+
     }
     catch (Exception ex)
     {
