@@ -51,6 +51,7 @@ builder.Services.AddAuthentication("Bearer")
         {
           if (ctx.Request.Cookies.TryGetValue("X-Access-Token", out var token))
             ctx.Token = token;
+          Console.WriteLine("AuthMiddleware Done");
           return Task.CompletedTask;
         }
       };
@@ -70,8 +71,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
+app.UseRouting();
 app.UseCors("AuthClientCors");
+app.UseAuthentication();
+app.UseAuthorization();
 
 
 var summaries = new[] 
@@ -165,6 +168,15 @@ app.MapPost("/api/Login/LoginWithOIDC", (HttpContext http) =>
     success = true,
     sub,
     email
+  });
+}).RequireAuthorization();
+
+
+app.MapGet("/api/Ping", (HttpContext http) =>
+{
+  return Results.Ok(new
+  {
+    success = true
   });
 }).RequireAuthorization();
 

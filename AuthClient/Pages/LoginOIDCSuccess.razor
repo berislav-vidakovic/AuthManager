@@ -25,6 +25,21 @@ else
 
 <p>@_oidcLoginMsg</p>
 
+<hr />
+
+<p>@_oidcLoginStatus</p>
+
+<button class="btn btn-primary mt-3" type="button"  @onclick="Ping">
+  Ping
+</button>
+
+<br />
+<br />
+
+<p>@_pingStatus</p>
+
+
+
 
 @code {
   private bool _loading = true;
@@ -33,6 +48,30 @@ else
   private string? _idTokenValidationMsg= "ID token not yet validated";
 
   private string? _oidcLoginMsg = "OIDC login - in progress...";
+
+  private string? _oidcLoginStatus = "OIDC login - in progress...";
+  private bool _loginOIDCdone = false;
+  private string? _pingStatus = "Test protected endpoint -Ready";
+
+  private async void Ping()
+  {
+    _pingStatus = "Sending request to protected endpoint...";
+    try
+    {
+      var request = new HttpRequestMessage(HttpMethod.Get, "/api/Ping");
+      request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
+      var response = await Http.SendAsync(request);
+      if (!response.IsSuccessStatusCode)
+        _pingStatus += $"Ping API call failed: {(int)response.StatusCode}";
+      else
+        _pingStatus += "Ping request successful!";
+    }
+    catch (Exception ex)
+    {
+      _pingStatus += $"Ping Exception : {ex.Message}";
+    }
+    StateHasChanged();
+  }
 
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -91,6 +130,9 @@ else
       var payload = await response.Content.ReadFromJsonAsync<ValidateTokenResponse>();
 
       _oidcLoginMsg = $"OIDC login claims: [email]={payload?.email}, [sub]={payload?.sub?.Substring(0, 10)}...";
+      _oidcLoginStatus = "OIDC login - successful";
+      _loginOIDCdone = true;
+
     }
     catch (Exception ex)
     {
