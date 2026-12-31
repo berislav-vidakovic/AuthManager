@@ -10,42 +10,33 @@ function isJsonConvertible(value) {
         return false;
     }
 }
-function getOIDCIdToken(tokenType) {
+function getOIDCToken(tokenType) {
+    const field = tokenType === "IDtoken" ? "id_token" : "refresh_token";
     try {
-        const keys = Object.keys(sessionStorage);
-        for (let i = 0; i < keys.length; i++) {
-            const entry = sessionStorage.getItem(sessionStorage.key(i));
-            if (!isJsonConvertible(entry))
+        for (let i = 0; i < sessionStorage.length; i++) {
+            const key = sessionStorage.key(i);
+            if (key === null)
                 continue;
-            const json = JSON.parse(entry);
-            if (tokenType !== undefined &&
-                tokenType !== null &&
-                json.credentialType !== undefined &&
-                json.credentialType === tokenType &&
-                json.secret) {
-                return json.secret;
+            const entry = sessionStorage.getItem(key);
+            if (entry === null)
+                continue;
+            let value;
+            try {
+                value = JSON.parse(entry);
             }
-            else if (json.credentialType !== undefined &&
-                json.credentialType === "IdToken" &&
-                json.secret) {
-                return json.secret;
+            catch (_a) {
+                continue;
             }
-            else if (json.id_token !== undefined && json.id_token !== "") {
-                return json.id_token;
+            if (typeof value !== "object" || value === null)
+                continue;
+            const token = value[field];
+            if (typeof token === "string" && token.length > 0) {
+                return token;
             }
         }
-        const params = new URLSearchParams(window.location.search);
-        const idTokenFromQuery = params.get("id_token");
-        if (idTokenFromQuery) {
-            return idTokenFromQuery;
-        }
-        if (window.location.href.indexOf("#id_token") !== -1) {
-            return window.location.href.split("id_token=")[1].split("&")[0];
-        }
-        return null;
     }
-    catch (err) {
-        console.log(err);
+    catch (_b) {
+        return null;
     }
     return null;
 }

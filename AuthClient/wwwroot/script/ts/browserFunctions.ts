@@ -8,48 +8,33 @@ function isJsonConvertible(value: string | null): boolean {
   }
 }
 
-function getOIDCIdToken(tokenType?: string): string | null {
+function getOIDCToken(tokenType: "IDtoken" | "RefreshToken"): string | null {
+  const field = tokenType === "IDtoken" ? "id_token" : "refresh_token";
+
   try {
-    const keys = Object.keys(sessionStorage);
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key === null) continue;
 
-    for (let i = 0; i < keys.length; i++) {
-      const entry = sessionStorage.getItem(sessionStorage.key(i)!);
-      if (!isJsonConvertible(entry)) continue;
+      const entry = sessionStorage.getItem(key);
+      if (entry === null) continue;
 
-      const json: any = JSON.parse(entry!);
+      let value: unknown;
+      try {
+        value = JSON.parse(entry);
+      } catch {
+        continue;
+      }
 
-      if (
-        tokenType !== undefined &&
-        tokenType !== null &&
-        json.credentialType !== undefined &&
-        json.credentialType === tokenType &&
-        json.secret
-      ) {
-        return json.secret;
-      } else if (
-        json.credentialType !== undefined &&
-        json.credentialType === "IdToken" &&
-        json.secret
-      ) {
-        return json.secret;
-      } else if (json.id_token !== undefined && json.id_token !== "") {
-        return json.id_token;
+      if (typeof value !== "object" || value === null) continue;
+
+      const token = (value as Record<string, unknown>)[field];
+      if (typeof token === "string" && token.length > 0) {
+        return token;
       }
     }
-
-    const params = new URLSearchParams(window.location.search);
-    const idTokenFromQuery = params.get("id_token");
-    if (idTokenFromQuery) {
-      return idTokenFromQuery;
-    }
-
-    if (window.location.href.indexOf("#id_token") !== -1) {
-      return window.location.href.split("id_token=")[1].split("&")[0];
-    }
-
+  } catch {
     return null;
-  } catch (err) {
-    console.log(err);
   }
 
   return null;

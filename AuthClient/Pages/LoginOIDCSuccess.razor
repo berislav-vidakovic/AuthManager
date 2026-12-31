@@ -2,6 +2,8 @@
 @inject IJSRuntime JS
 @inject HttpClient Http
 
+@using System.Net
+
 
 <PageTitle>OIDC Callback</PageTitle>
 
@@ -53,6 +55,13 @@ else
   private bool _loginOIDCdone = false;
   private string? _pingStatus = "Test protected endpoint -Ready";
 
+  private async Task RotateTokens()
+  {
+    // Extract refresh token from  session storage
+    // Call Entra ID token endpoint with grant_type=refresh_token
+    // VAlidate ID token on backend (send it in POST body request to api/Login/ValidateIDToken
+  }
+
   private async void Ping()
   {
     _pingStatus = "Sending request to protected endpoint...";
@@ -62,7 +71,11 @@ else
       request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
       var response = await Http.SendAsync(request);
       if (!response.IsSuccessStatusCode)
+      {
         _pingStatus += $"Ping API call failed: {(int)response.StatusCode}";
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+          await RotateTokens();
+      }
       else
         _pingStatus += "Ping request successful!";
     }
@@ -78,7 +91,7 @@ else
   {
     if (!firstRender) return;
 
-    _idToken = await JS.InvokeAsync<string?>("getOIDCIdToken");
+    _idToken = await JS.InvokeAsync<string?>("getOIDCToken", "IDtoken");
     _loading = false;
 
     if (!string.IsNullOrWhiteSpace(_idToken))
