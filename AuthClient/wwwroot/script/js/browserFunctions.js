@@ -29,6 +29,7 @@ function getOIDCToken(tokenType) {
             }
             if (typeof value !== "object" || value === null)
                 continue;
+            //console.log("*** getOIDCToken -JSON value: ", value);
             const token = value[field];
             if (typeof token === "string" && token.length > 0) {
                 return token;

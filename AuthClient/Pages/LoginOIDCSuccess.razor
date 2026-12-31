@@ -58,8 +58,14 @@ else
   private async Task RotateTokens()
   {
     // Extract refresh token from  session storage
+    string? refreshToken = await JS.InvokeAsync<string?>("getOIDCToken", "RefreshToken");
+    bool isFound = !string.IsNullOrEmpty(refreshToken);
+    string startRefToken = isFound ? refreshToken!.Substring(0, 15) : "<empty>";
+    Console.WriteLine($"Refresh token: {startRefToken}");
+
     // Call Entra ID token endpoint with grant_type=refresh_token
-    // VAlidate ID token on backend (send it in POST body request to api/Login/ValidateIDToken
+
+    // Validate ID token on backend (send it in POST body request to api/Login/ValidateIDToken
   }
 
   private async void Ping()

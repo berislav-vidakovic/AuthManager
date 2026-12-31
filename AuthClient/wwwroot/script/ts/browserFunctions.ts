@@ -27,6 +27,7 @@ function getOIDCToken(tokenType: "IDtoken" | "RefreshToken"): string | null {
       }
 
       if (typeof value !== "object" || value === null) continue;
+      //console.log("*** getOIDCToken -JSON value: ", value);
 
       const token = (value as Record<string, unknown>)[field];
       if (typeof token === "string" && token.length > 0) {
