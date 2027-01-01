@@ -157,6 +157,8 @@ else
     _idToken = await JS.InvokeAsync<string?>("getOIDCToken", "IDtoken");
     _loading = false;
 
+    await JS.InvokeVoidAsync("extractAndSetRefreshToken");
+
     if (!string.IsNullOrWhiteSpace(_idToken))
     {
       await CallValidateIdTokenAsync(_idToken);
@@ -184,7 +186,6 @@ else
       }
       var payload = await response.Content.ReadFromJsonAsync<ValidateTokenResponse>();
       _idTokenValidationMsg = $"IDToken is valid? {payload?.success}, Length = {payload?.tokenLength}";
-      await JS.InvokeVoidAsync("extractAndSetRefreshToken");
     }
     catch (Exception ex)
     {

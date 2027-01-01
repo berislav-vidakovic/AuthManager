@@ -30,7 +30,8 @@ OIDC Authentication Utility
       ReturnUrl = "/LoginOIDCSuccess"
     };
 
-    request.TryAddAdditionalParameter("prompt", "select_account");
+    // request.TryAddAdditionalParameter("prompt", "select_account"); EntraID-specific
+    
     Navigation.NavigateToLogin("authentication/login", request);
   }
 
