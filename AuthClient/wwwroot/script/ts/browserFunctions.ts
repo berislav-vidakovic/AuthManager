@@ -10,6 +10,18 @@ function isJsonConvertible(value: string | null): boolean {
   }
 }
 
+class OIDCTokenRequest {
+  grant_type: string;
+  client_id: string;
+  scope: string;
+  refresh_token: string;
+ }
+
+async function refreshEntraIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<any> {
+  console.log("refreshEntraIDtoken called with request: ", oidcTokenRequest);
+  return "newIDtoken"; 
+}
+
 function getRefreshToken(): string {
   return sessionStorage.getItem(REF_TOKEN_KEY);
 }

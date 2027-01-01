@@ -11,6 +11,12 @@ function isJsonConvertible(value) {
         return false;
     }
 }
+class OIDCTokenRequest {
+}
+async function refreshEntraIDtoken(oidcTokenRequest) {
+    console.log("refreshEntraIDtoken called with request: ", oidcTokenRequest);
+    return "newIDtoken";
+}
 function getRefreshToken() {
     return sessionStorage.getItem(REF_TOKEN_KEY);
 }

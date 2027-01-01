@@ -31,16 +31,14 @@ else
 
 <p>@_oidcLoginStatus</p>
 
-<button class="btn btn-primary mt-3" type="button"  @onclick="Ping">
+<button class="btn btn-primary mt-3" type="button" @onclick="() => Ping()" >
   Ping
 </button>
 
 <br />
 <br />
 
-<p>@_pingStatus</p>
-
-
+<div style="white-space: pre-line;">@_pingStatus</div>
 
 
 @code {
@@ -53,24 +51,54 @@ else
 
   private string? _oidcLoginStatus = "OIDC login - in progress...";
   private bool _loginOIDCdone = false;
-  private string? _pingStatus = "Test protected endpoint -Ready";
+  private string? _pingStatus = "Test protected endpoint - Ready\n";
 
-  private async Task RotateTokens()
+  private class OIDCTokenRequest
   {
-    // Extract refresh token from  session storage
-    string? refreshToken = await JS.InvokeAsync<string?>("getRefreshToken");
-    bool isFound = !string.IsNullOrEmpty(refreshToken);
-    string startRefToken = isFound ? refreshToken!.Substring(0, 15) : "<empty>";
-    Console.WriteLine($"Refresh token: {startRefToken}");
-
-    // Call Entra ID token endpoint with grant_type=refresh_token
-
-    // Validate ID token on backend (send it in POST body request to api/Login/ValidateIDToken
+    public string grant_type { get; set; } = "refresh_token";
+    public string client_id { get; set; } = "<your-client-id>";
+    public string scope { get; set; } = "openid profile";
+    public string refresh_token { get; set; } = "<your-refresh-token>";
   }
 
-  private async void Ping()
+  private async Task<bool> RefreshCheck()
   {
-    _pingStatus = "Sending request to protected endpoint...";
+    try
+    {
+      // Extract refresh token from  session storage
+      string? refreshToken = await JS.InvokeAsync<string?>("getRefreshToken");
+      bool isFound = !string.IsNullOrEmpty(refreshToken);
+      string startRefToken = isFound ? refreshToken!.Substring(0, 15) : "<empty>";
+      Console.WriteLine($"Refresh token: {startRefToken}");
+
+      // Call Entra ID token endpoint with grant_type=refresh_token
+      OIDCTokenRequest oidcTokenRequest = new OIDCTokenRequest
+      {
+        refresh_token = refreshToken!,
+        client_id = "<client-id>",
+        scope = "openid",
+        grant_type = "refresh_token"
+      };
+      string idToken = await JS.InvokeAsync<string>("refreshEntraIDtoken", oidcTokenRequest);
+      Console.WriteLine($"ID token returned: {idToken}");
+
+
+      // Validate ID token on backend (send it in POST body request to api/Login/ValidateIDToken
+    }
+    catch (Exception ex)
+    {
+      Console.WriteLine($"RefreshCheck Exception: {ex.Message}");
+      _pingStatus += $"RefreshCheck Exception: {ex.Message}";
+      StateHasChanged();
+      return false;
+    }
+
+    return true;
+  }
+
+  private async Task Ping(bool isRepeatedRequest = false)
+  {
+    _pingStatus += "Sending request to protected endpoint...\n";
     try
     {
       var request = new HttpRequestMessage(HttpMethod.Get, "/api/Ping");
@@ -78,16 +106,26 @@ else
       var response = await Http.SendAsync(request);
       if (!response.IsSuccessStatusCode)
       {
-        _pingStatus += $"Ping API call failed: {(int)response.StatusCode}";
-        if (response.StatusCode == HttpStatusCode.Unauthorized)
-          await RotateTokens();
+        _pingStatus += $"Ping API call failed: {(int)response.StatusCode} \n";
+        if (response.StatusCode == HttpStatusCode.Unauthorized) {
+          bool isRefreshOK = await RefreshCheck();
+          if (isRefreshOK && !isRepeatedRequest)
+          {
+            _pingStatus += "Retrying ping after refresh...\n";
+            await Ping(true);
+          }
+          else
+          {
+            _pingStatus += "Refresh failed or already retried.\n";
+          }
+        }
       }
       else
-        _pingStatus += "Ping request successful!";
+        _pingStatus += "Ping request successful!\n";
     }
     catch (Exception ex)
     {
-      _pingStatus += $"Ping Exception : {ex.Message}";
+      _pingStatus += $"Ping Exception : {ex.Message}\n";
     }
     StateHasChanged();
   }
