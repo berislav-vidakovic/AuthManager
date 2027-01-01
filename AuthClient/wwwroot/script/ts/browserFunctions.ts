@@ -15,20 +15,75 @@ class OIDCTokenRequest {
   client_id: string;
   scope: string;
   refresh_token: string;
- }
+  tokenEndpoint: string;
+}
 
-async function refreshEntraIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<any> {
-  console.log("refreshEntraIDtoken called with request: ", oidcTokenRequest);
-  return "newIDtoken"; 
+type OIDCTokenResult = {
+  idToken: string;
+  refreshToken: string;
+};
+
+async function refreshEntraIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<OIDCTokenResult> {
+
+  const body = new URLSearchParams({
+    client_id: oidcTokenRequest.client_id,
+    grant_type: oidcTokenRequest.grant_type,
+    refresh_token: oidcTokenRequest.refresh_token,
+    scope: oidcTokenRequest.scope
+  });
+
+  const response = await fetch(
+    oidcTokenRequest.tokenEndpoint,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    },
+  );
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`Entra token request returned an invalid response (${response.status}).`);
+  }
+
+  if (typeof payload !== "object" || payload === null) {
+    throw new Error("Entra token request returned an invalid response.");
+  }
+
+  const result = payload as Record<string, unknown>;
+
+  if (!response.ok) {
+    const description =
+      typeof result.error_description === "string"
+        ? result.error_description
+        : `HTTP ${response.status}`;
+    throw new Error(`Entra token refresh failed: ${description}`);
+  }
+  
+  if (typeof result.id_token !== "string" || result.id_token.length === 0) {
+    throw new Error("Entra refresh response did not contain an ID token.");
+  }
+
+  return {
+    idToken: result.id_token,
+    refreshToken: result.refresh_token as string
+  };
 }
 
 function getRefreshToken(): string {
   return sessionStorage.getItem(REF_TOKEN_KEY);
 }
 
-function setRefreshToken(): void {
+function setRefreshToken(refreshToken: string): void {
+  sessionStorage.setItem(REF_TOKEN_KEY, refreshToken);
+  //console.log("Refresh token stored in sessionStorage: ", refreshToken.slice(0, 15));
+}
+
+function extractAndSetRefreshToken(): void {
   const refToken = getOIDCToken("RefreshToken");
-  sessionStorage.setItem(REF_TOKEN_KEY, refToken);
+  setRefreshToken(refToken);
 }
 
 function getOIDCToken(tokenType: "IDtoken" | "RefreshToken"): string | null {

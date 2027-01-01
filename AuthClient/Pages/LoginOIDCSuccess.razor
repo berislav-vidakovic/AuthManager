@@ -53,12 +53,23 @@ else
   private bool _loginOIDCdone = false;
   private string? _pingStatus = "Test protected endpoint - Ready\n";
 
+  private string clientId = "c061e9de-34af-409d-8ff1-1a6ef8e9071a";
+  private string tenantId = "14da2567-8ec5-4353-8a75-c80c9f70421d";
+
+
   private class OIDCTokenRequest
   {
     public string grant_type { get; set; } = "refresh_token";
-    public string client_id { get; set; } = "<your-client-id>";
+    public string client_id { get; set; } = "";
     public string scope { get; set; } = "openid profile";
-    public string refresh_token { get; set; } = "<your-refresh-token>";
+    public string refresh_token { get; set; } = "";
+    public string tokenEndpoint { get; set; } = "";
+  }
+
+  private class OIDCTokenResult
+  {
+    public string idToken { get; set; } = "";
+    public string refreshToken { get; set; } = "";
   }
 
   private async Task<bool> RefreshCheck()
@@ -69,21 +80,23 @@ else
       string? refreshToken = await JS.InvokeAsync<string?>("getRefreshToken");
       bool isFound = !string.IsNullOrEmpty(refreshToken);
       string startRefToken = isFound ? refreshToken!.Substring(0, 15) : "<empty>";
-      Console.WriteLine($"Refresh token: {startRefToken}");
+      //Console.WriteLine($"Refresh token: {startRefToken}");
 
       // Call Entra ID token endpoint with grant_type=refresh_token
       OIDCTokenRequest oidcTokenRequest = new OIDCTokenRequest
       {
         refresh_token = refreshToken!,
-        client_id = "<client-id>",
+        client_id = clientId,
         scope = "openid",
-        grant_type = "refresh_token"
+        grant_type = "refresh_token",
+        tokenEndpoint = $"https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token"
       };
-      string idToken = await JS.InvokeAsync<string>("refreshEntraIDtoken", oidcTokenRequest);
-      Console.WriteLine($"ID token returned: {idToken}");
+      OIDCTokenResult tokenResult = await JS.InvokeAsync<OIDCTokenResult>("refreshEntraIDtoken", oidcTokenRequest);
 
-
-      // Validate ID token on backend (send it in POST body request to api/Login/ValidateIDToken
+      // Validate ID token on backend (send it in POST body request to api/Login/ValidateIDToken)
+      await CallValidateIdTokenAsync(tokenResult.idToken);
+      // Save new refresh token to session storage
+      await JS.InvokeVoidAsync("setRefreshToken", tokenResult.refreshToken);
     }
     catch (Exception ex)
     {
@@ -108,15 +121,21 @@ else
       {
         _pingStatus += $"Ping API call failed: {(int)response.StatusCode} \n";
         if (response.StatusCode == HttpStatusCode.Unauthorized) {
-          bool isRefreshOK = await RefreshCheck();
-          if (isRefreshOK && !isRepeatedRequest)
-          {
-            _pingStatus += "Retrying ping after refresh...\n";
-            await Ping(true);
-          }
+          if (isRepeatedRequest)
+            _pingStatus += "Refresh already tried.\n";
           else
           {
-            _pingStatus += "Refresh failed or already retried.\n";
+            _pingStatus += "Refresh check triggered...\n";
+            bool isRefreshOK = await RefreshCheck();
+            if (isRefreshOK )
+            {
+              _pingStatus += "Retrying ping after refresh...\n";
+              await Ping(true);
+            }
+            else
+            {
+              _pingStatus += "Refresh failed.\n";
+            }
           }
         }
       }
@@ -165,8 +184,7 @@ else
       }
       var payload = await response.Content.ReadFromJsonAsync<ValidateTokenResponse>();
       _idTokenValidationMsg = $"IDToken is valid? {payload?.success}, Length = {payload?.tokenLength}";
-      string? refreshToken = await JS.InvokeAsync<string?>("setRefreshToken");
-
+      await JS.InvokeVoidAsync("extractAndSetRefreshToken");
     }
     catch (Exception ex)
     {
