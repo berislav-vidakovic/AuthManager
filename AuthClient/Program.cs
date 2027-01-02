@@ -8,8 +8,8 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("https://localhost:7220") });
 
-//string oidcProvider = "EntraID";
-string oidcProvider = "Keycloak";
+string oidcProvider = "EntraID";
+//string oidcProvider = "Keycloak";
 
 if( oidcProvider == "EntraID")
   builder.Services.AddOidcAuthentication(options =>
