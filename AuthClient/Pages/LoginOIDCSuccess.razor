@@ -1,6 +1,7 @@
 ﻿@page "/LoginOIDCSuccess"
 @inject IJSRuntime JS
 @inject HttpClient Http
+@inject IConfiguration Configuration
 
 @using System.Net
 
@@ -53,30 +54,6 @@ else
   private bool _loginOIDCdone = false;
   private string? _pingStatus = "Test protected endpoint - Ready\n";
 
-  private string tenantId = "14da2567-8ec5-4353-8a75-c80c9f70421d";
-
-  //private string oidcProvider = "EntraID";
-  private string oidcProvider = "Keycloak";
-
-  private string clientId => oidcProvider switch
-  {
-    "EntraID" => "c061e9de-34af-409d-8ff1-1a6ef8e9071a",
-    "Keycloak" => "authmanager-app",
-    _ => throw new InvalidOperationException("Unknown OIDC provider")
-  };
-
-  private string tokenEndpoint => oidcProvider switch
-  {
-    "EntraID" =>
-      $"https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
-
-    "Keycloak" =>
-        "https://barryonweb.com/realms/AuthManager/protocol/openid-connect/token",
-
-    _ => throw new InvalidOperationException("Unknown OIDC provider")
-  };
-
-
   private class OIDCTokenRequest
   {
     public string grant_type { get; set; } = "refresh_token";
@@ -91,11 +68,39 @@ else
     public string idToken { get; set; } = "";
     public string refreshToken { get; set; } = "";
   }
+  private string GetOIDCtokenEndpoint(string oidcProvider, IConfigurationSection oidcSettings)
+  {
+    string Authority = oidcSettings["Authority"] ?? "";
+
+    string tokenEndpoint;
+    if (oidcProvider == "EntraID")
+    {
+      string tenantId = oidcSettings["TenantId"] ?? throw new InvalidOperationException($"TenantId is missing for {oidcProvider}.");
+      tokenEndpoint = $"{Authority}{tenantId}/oauth2/v2.0/token";
+    }
+    else if (oidcProvider == "Keycloak")
+    {
+      string Realm = oidcSettings["Realm"] ?? throw new InvalidOperationException($"Realm is missing for {oidcProvider}.");
+      tokenEndpoint = $"{Authority}{Realm}/protocol/openid-connect/token";
+    }
+    else
+      throw new InvalidOperationException($"Unknown OIDC provider: {oidcProvider}");
+    return tokenEndpoint;
+  }
 
   private async Task<bool> RefreshCheck()
   {
     try
     {
+      var oidcProvider = Configuration["OIDCProvider"]
+        ?? throw new InvalidOperationException("OIDCProvider is missing.");
+
+      IConfigurationSection oidcSettings = Configuration.GetSection($"OIDCsettings:{oidcProvider}");
+
+      var clientId = oidcSettings["ClientId"]
+          ?? throw new InvalidOperationException($"ClientId is missing for {oidcProvider}.");
+      string tokenEndpoint = GetOIDCtokenEndpoint(oidcProvider, oidcSettings);
+
       // Extract refresh token from  session storage
       string? refreshToken = await JS.InvokeAsync<string?>("getRefreshToken");
       bool isFound = !string.IsNullOrEmpty(refreshToken);
