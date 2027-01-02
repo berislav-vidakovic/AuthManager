@@ -13,7 +13,7 @@ function isJsonConvertible(value) {
 }
 class OIDCTokenRequest {
 }
-async function refreshEntraIDtoken(oidcTokenRequest) {
+async function refreshOidcIDtoken(oidcTokenRequest) {
     const body = new URLSearchParams({
         client_id: oidcTokenRequest.client_id,
         grant_type: oidcTokenRequest.grant_type,
@@ -30,20 +30,20 @@ async function refreshEntraIDtoken(oidcTokenRequest) {
         payload = await response.json();
     }
     catch (_a) {
-        throw new Error(`Entra token request returned an invalid response (${response.status}).`);
+        throw new Error(`OIDC token request returned an invalid response (${response.status}).`);
     }
     if (typeof payload !== "object" || payload === null) {
-        throw new Error("Entra token request returned an invalid response.");
+        throw new Error("OIDC token request returned an invalid response.");
     }
     const result = payload;
     if (!response.ok) {
         const description = typeof result.error_description === "string"
             ? result.error_description
             : `HTTP ${response.status}`;
-        throw new Error(`Entra token refresh failed: ${description}`);
+        throw new Error(`OIDC token refresh failed: ${description}`);
     }
     if (typeof result.id_token !== "string" || result.id_token.length === 0) {
-        throw new Error("Entra refresh response did not contain an ID token.");
+        throw new Error("OIDC refresh response did not contain an ID token.");
     }
     return {
         idToken: result.id_token,

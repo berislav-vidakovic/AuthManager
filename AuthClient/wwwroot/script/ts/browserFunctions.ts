@@ -23,7 +23,7 @@ type OIDCTokenResult = {
   refreshToken: string;
 };
 
-async function refreshEntraIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<OIDCTokenResult> {
+async function refreshOidcIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<OIDCTokenResult> {
 
   const body = new URLSearchParams({
     client_id: oidcTokenRequest.client_id,
@@ -45,11 +45,11 @@ async function refreshEntraIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<
   try {
     payload = await response.json();
   } catch {
-    throw new Error(`Entra token request returned an invalid response (${response.status}).`);
+    throw new Error(`OIDC token request returned an invalid response (${response.status}).`);
   }
 
   if (typeof payload !== "object" || payload === null) {
-    throw new Error("Entra token request returned an invalid response.");
+    throw new Error("OIDC token request returned an invalid response.");
   }
 
   const result = payload as Record<string, unknown>;
@@ -59,11 +59,11 @@ async function refreshEntraIDtoken(oidcTokenRequest: OIDCTokenRequest): Promise<
       typeof result.error_description === "string"
         ? result.error_description
         : `HTTP ${response.status}`;
-    throw new Error(`Entra token refresh failed: ${description}`);
+    throw new Error(`OIDC token refresh failed: ${description}`);
   }
   
   if (typeof result.id_token !== "string" || result.id_token.length === 0) {
-    throw new Error("Entra refresh response did not contain an ID token.");
+    throw new Error("OIDC refresh response did not contain an ID token.");
   }
 
   return {

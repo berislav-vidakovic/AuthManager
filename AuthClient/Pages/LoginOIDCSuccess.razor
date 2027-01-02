@@ -53,8 +53,28 @@ else
   private bool _loginOIDCdone = false;
   private string? _pingStatus = "Test protected endpoint - Ready\n";
 
-  private string clientId = "c061e9de-34af-409d-8ff1-1a6ef8e9071a";
   private string tenantId = "14da2567-8ec5-4353-8a75-c80c9f70421d";
+
+  //private string oidcProvider = "EntraID";
+  private string oidcProvider = "Keycloak";
+
+  private string clientId => oidcProvider switch
+  {
+    "EntraID" => "c061e9de-34af-409d-8ff1-1a6ef8e9071a",
+    "Keycloak" => "authmanager-app",
+    _ => throw new InvalidOperationException("Unknown OIDC provider")
+  };
+
+  private string tokenEndpoint => oidcProvider switch
+  {
+    "EntraID" =>
+      $"https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+
+    "Keycloak" =>
+        "https://barryonweb.com/realms/AuthManager/protocol/openid-connect/token",
+
+    _ => throw new InvalidOperationException("Unknown OIDC provider")
+  };
 
 
   private class OIDCTokenRequest
@@ -89,9 +109,9 @@ else
         client_id = clientId,
         scope = "openid",
         grant_type = "refresh_token",
-        tokenEndpoint = $"https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token"
+        tokenEndpoint = tokenEndpoint
       };
-      OIDCTokenResult tokenResult = await JS.InvokeAsync<OIDCTokenResult>("refreshEntraIDtoken", oidcTokenRequest);
+      OIDCTokenResult tokenResult = await JS.InvokeAsync<OIDCTokenResult>("refreshOidcIDtoken", oidcTokenRequest);
 
       // Validate ID token on backend (send it in POST body request to api/Login/ValidateIDToken)
       await CallValidateIdTokenAsync(tokenResult.idToken);
